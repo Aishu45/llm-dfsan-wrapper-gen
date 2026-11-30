@@ -1,0 +1,301 @@
+[
+    {
+        "function": "memcpy",
+        "category": "",
+        "taint_propagation": {
+            "return_depends_on": [],
+            "return_label": "",
+            "memory_write": true,
+            "memory_target": "dst",
+            "memory_source": "src",
+            "size_argument": "n",
+            "label_rule": "copy labels byte-wise"
+        },
+        "dfsan_mapping": {
+            "type": "custom/functional/discard",
+            "apis": [
+                "dfsan_get_label",
+                "dfsan_set_label"
+            ],
+            "logic": "for each byte in src, set label of corresponding byte in dst using dfsan_set_label"
+        }
+    },
+    {
+        "function": "bcmp",
+        "category": "",
+        "taint_propagation": {
+            "return_depends_on": [
+                "s1",
+                "s2"
+            ],
+            "return_label": "dfsan_union(dfsan_get_label(s1), dfsan_get_label(s2))",
+            "memory_write": false,
+            "memory_target": "",
+            "memory_source": "",
+            "size_argument": "n",
+            "label_rule": "return label = union of all inputs"
+        },
+        "dfsan_mapping": {
+            "type": "custom/functional/discard",
+            "apis": [
+                "dfsan_get_label",
+                "dfsan_union"
+            ],
+            "logic": "return dfsan_union(dfsan_get_label(s1), dfsan_get_label(s2));"
+        }
+    },
+    {
+        "function": "recvmmsg",
+        "category": "",
+        "taint_propagation": {
+            "return_depends_on": [
+                "sockfd",
+                "msgvec",
+                "vlen",
+                "flags",
+                "timeout"
+            ],
+            "return_label": "dfsan_union(dfsan_get_label(sockfd), dfsan_get_label(msgvec), dfsan_get_label(vlen), dfsan_get_label(flags), dfsan_get_label(timeout))",
+            "memory_write": true,
+            "memory_target": "msgvec",
+            "memory_source": "input messages received from socket",
+            "size_argument": "vlen",
+            "label_rule": "dfsan_union(dfsan_get_label(msgvec), dfsan_get_label(vlen))"
+        },
+        "dfsan_mapping": {
+            "type": "custom/functional/discard",
+            "apis": [
+                "dfsan_get_label",
+                "dfsan_set_label",
+                "dfsan_union"
+            ],
+            "logic": "Labels from sockfd, msgvec, vlen, flags, and timeout are combined to determine the return label and the labels for the messages written to msgvec."
+        }
+    },
+    {
+        "function": "strncpy",
+        "category": "",
+        "taint_propagation": {
+            "return_depends_on": [
+                "src",
+                "dst"
+            ],
+            "return_label": "dfsan_union(dfsan_get_label(src), dfsan_get_label(dst))",
+            "memory_write": true,
+            "memory_target": "dst",
+            "memory_source": "src",
+            "size_argument": "n",
+            "label_rule": "copy labels byte-wise up to n characters"
+        },
+        "dfsan_mapping": {
+            "type": "custom/functional/discard",
+            "apis": [
+                "dfsan_get_label",
+                "dfsan_set_label",
+                "dfsan_union"
+            ],
+            "logic": "for (size_t i = 0; i < n; i++) { dfsan_set_label(dfsan_get_label(src[i]), &dst[i]); }"
+        }
+    },
+    {
+        "function": "atoi",
+        "category": "parsing",
+        "taint_propagation": {
+            "return_depends_on": [
+                "str"
+            ],
+            "return_label": "dfsan_union(dfsan_get_label(str[i]), dfsan_get_label(str[i+1]), ..., dfsan_get_label(str[n]))",
+            "memory_write": false,
+            "memory_target": "",
+            "memory_source": "",
+            "size_argument": "",
+            "label_rule": "return label = union of input characters"
+        },
+        "dfsan_mapping": {
+            "type": "custom/functional/discard",
+            "apis": [],
+            "logic": "return dfsan_union(dfsan_get_label(str[i]), dfsan_get_label(str[i+1]), ..., dfsan_get_label(str[n])) for each character in the input string until null terminator"
+        }
+    },
+    {
+        "function": "strlen",
+        "category": "",
+        "taint_propagation": {
+            "return_depends_on": [
+                "s"
+            ],
+            "return_label": "dfsan_union(dfsan_get_label(s), 0)",
+            "memory_write": false,
+            "memory_target": "",
+            "memory_source": "",
+            "size_argument": "",
+            "label_rule": "return label = union of input characters until null terminator"
+        },
+        "dfsan_mapping": {
+            "type": "custom/functional/discard",
+            "apis": [
+                "dfsan_get_label",
+                "dfsan_union"
+            ],
+            "logic": "return label is the union of all labels from the input string until the null terminator"
+        }
+    },
+    {
+        "function": "strcat",
+        "category": "",
+        "taint_propagation": {
+            "return_depends_on": [
+                "dst",
+                "src"
+            ],
+            "return_label": "dfsan_union(dfsan_get_label(dst), dfsan_get_label(src))",
+            "memory_write": true,
+            "memory_target": "dst",
+            "memory_source": "src",
+            "size_argument": "",
+            "label_rule": "copy labels from src to dst until null terminator"
+        },
+        "dfsan_mapping": {
+            "type": "custom/functional/discard",
+            "apis": [
+                "dfsan_get_label",
+                "dfsan_set_label",
+                "dfsan_union"
+            ],
+            "logic": "for each byte in src, set corresponding byte in dst with union of labels"
+        }
+    },
+    {
+        "function": "memcmp",
+        "category": "",
+        "taint_propagation": {
+            "return_depends_on": [
+                "s1",
+                "s2"
+            ],
+            "return_label": "dfsan_union(dfsan_get_label(s1), dfsan_get_label(s2))",
+            "memory_write": false,
+            "memory_target": "",
+            "memory_source": "",
+            "size_argument": "n",
+            "label_rule": "return label = union of all inputs"
+        },
+        "dfsan_mapping": {
+            "type": "custom/functional/discard",
+            "apis": [],
+            "logic": ""
+        }
+    },
+    {
+        "function": "strnlen",
+        "category": "",
+        "taint_propagation": {
+            "return_depends_on": [
+                "s"
+            ],
+            "return_label": "dfsan_union(dfsan_get_label(s), dfsan_get_label(maxlen))",
+            "memory_write": false,
+            "memory_target": "",
+            "memory_source": "",
+            "size_argument": "maxlen",
+            "label_rule": "return label = union of input characters until null terminator or maxlen"
+        },
+        "dfsan_mapping": {
+            "type": "custom/functional/discard",
+            "apis": [],
+            "logic": "return label is derived from the input string 's' up to 'maxlen' or until null terminator"
+        }
+    },
+    {
+        "function": "strncat",
+        "category": "",
+        "taint_propagation": {
+            "return_depends_on": [
+                "dst",
+                "src"
+            ],
+            "return_label": "dfsan_union(dfsan_get_label(dst), dfsan_get_label(src))",
+            "memory_write": true,
+            "memory_target": "dst",
+            "memory_source": "src",
+            "size_argument": "n",
+            "label_rule": "copy labels from src to dst until n characters or null terminator"
+        },
+        "dfsan_mapping": {
+            "type": "custom/functional/discard",
+            "apis": [
+                "dfsan_get_label",
+                "dfsan_set_label",
+                "dfsan_union"
+            ],
+            "logic": "for each byte copied from src to dst, set the label of dst using dfsan_set_label with the union of the labels from src and dst"
+        }
+    },
+    {
+        "function": "malloc",
+        "category": "memory allocation",
+        "taint_propagation": {
+            "return_depends_on": [],
+            "return_label": "0",
+            "memory_write": true,
+            "memory_target": "allocated memory",
+            "memory_source": "",
+            "size_argument": "size",
+            "label_rule": "mark memory as uninitialized"
+        },
+        "dfsan_mapping": {
+            "type": "custom/functional/discard",
+            "apis": [
+                "dfsan_set_label"
+            ],
+            "logic": "dfsan_set_label(allocated_memory, 0);"
+        }
+    },
+    {
+        "function": "strcpy",
+        "category": "",
+        "taint_propagation": {
+            "return_depends_on": [
+                "src"
+            ],
+            "return_label": "dfsan_union(dfsan_get_label(src), dfsan_get_label(dst))",
+            "memory_write": true,
+            "memory_target": "dst",
+            "memory_source": "src",
+            "size_argument": "",
+            "label_rule": "copy labels byte-wise from src to dst until null terminator"
+        },
+        "dfsan_mapping": {
+            "type": "custom/functional/discard",
+            "apis": [
+                "dfsan_get_label",
+                "dfsan_set_label",
+                "dfsan_union"
+            ],
+            "logic": "for each byte in src, set corresponding byte in dst to the label of src"
+        }
+    },
+    {
+        "function": "isdigit",
+        "category": "",
+        "taint_propagation": {
+            "return_depends_on": [
+                "c"
+            ],
+            "return_label": "dfsan_union(dfsan_get_label(c), 0)",
+            "memory_write": false,
+            "memory_target": "",
+            "memory_source": "",
+            "size_argument": "",
+            "label_rule": "return label same as input"
+        },
+        "dfsan_mapping": {
+            "type": "custom/functional/discard",
+            "apis": [
+                "dfsan_get_label",
+                "dfsan_union"
+            ],
+            "logic": "return dfsan_union(dfsan_get_label(c), 0);"
+        }
+    }
+]

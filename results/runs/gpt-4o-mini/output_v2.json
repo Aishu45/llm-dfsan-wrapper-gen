@@ -1,0 +1,208 @@
+[
+    {
+        "function": "memcpy",
+        "abi_type": "custom",
+        "return_label": [
+            {
+                "from": "arg_label",
+                "arg": "dst"
+            }
+        ],
+        "memory_effects": [
+            {
+                "op": "copy",
+                "dst": "dst",
+                "src": "src",
+                "length": "n"
+            }
+        ],
+        "confidence": "high",
+        "rationale": "The function copies bytes from src to dst, and the return value is the destination pointer."
+    },
+    {
+        "function": "bcmp",
+        "abi_type": "custom",
+        "return_label": [],
+        "memory_effects": [
+            {
+                "op": "clear",
+                "dst": "s1",
+                "length": "n"
+            },
+            {
+                "op": "clear",
+                "dst": "s2",
+                "length": "n"
+            }
+        ],
+        "confidence": "high",
+        "rationale": "The function compares bytes from two buffers without modifying them, but it reads the bytes, which requires clearing their labels."
+    },
+    {
+        "function": "recvmmsg",
+        "abi_type": "custom",
+        "return_label": [],
+        "memory_effects": [
+            {
+                "op": "clear",
+                "dst": "msgvec",
+                "length": "vlen * sizeof(struct mmsghdr)",
+                "guard": "ret > 0"
+            }
+        ],
+        "confidence": "high",
+        "rationale": "Bytes come from outside the process; DFSan clears their labels and the user labels sources explicitly."
+    },
+    {
+        "function": "strncpy",
+        "abi_type": "custom",
+        "return_label": [
+            {
+                "from": "arg_label",
+                "arg": "dst"
+            }
+        ],
+        "memory_effects": [
+            {
+                "op": "copy",
+                "dst": "dst",
+                "src": "src",
+                "length": "dfsw_cmp_len(src, \"\\0\", n)"
+            },
+            {
+                "op": "clear",
+                "dst": "dst",
+                "length": "n - dfsw_cmp_len(src, \"\\0\", n)"
+            }
+        ],
+        "confidence": "high",
+        "rationale": "Copies bytes from src to dst up to n characters, and clears remaining bytes if src is shorter."
+    },
+    {
+        "function": "atoi",
+        "abi_type": "custom",
+        "return_label": [
+            {
+                "from": "bytes",
+                "arg": "str",
+                "length": "strlen(str)"
+            }
+        ],
+        "memory_effects": [],
+        "confidence": "high",
+        "rationale": "The return value depends on the bytes read from the input string."
+    },
+    {
+        "function": "strlen",
+        "abi_type": "custom",
+        "return_label": [
+            {
+                "from": "bytes",
+                "arg": "s",
+                "length": "dfsw_cmp_len(s, s + 1, 1)"
+            }
+        ],
+        "memory_effects": [],
+        "confidence": "high",
+        "rationale": "The function computes the length of the string pointed to by s without modifying any memory."
+    },
+    {
+        "function": "strcat",
+        "abi_type": "custom",
+        "return_label": [
+            {
+                "from": "arg_label",
+                "arg": "dst"
+            }
+        ],
+        "memory_effects": [
+            {
+                "op": "copy",
+                "dst": "dst + strlen(dst)",
+                "src": "src",
+                "length": "strlen(src) + 1"
+            }
+        ],
+        "confidence": "high",
+        "rationale": "The function appends src to dst, and the return value is the label of dst."
+    },
+    {
+        "function": "memcmp",
+        "abi_type": "custom",
+        "return_label": [],
+        "memory_effects": [],
+        "confidence": "high",
+        "rationale": "The function compares bytes from two buffers without modifying them."
+    },
+    {
+        "function": "strnlen",
+        "abi_type": "custom",
+        "return_label": [
+            {
+                "from": "bytes",
+                "arg": "s",
+                "length": "dfs_read_len(s, maxlen)"
+            }
+        ],
+        "memory_effects": [],
+        "confidence": "high",
+        "rationale": "The function computes the length of the string pointed to by s, reading up to maxlen bytes."
+    },
+    {
+        "function": "strncat",
+        "abi_type": "custom",
+        "return_label": [
+            {
+                "from": "arg_label",
+                "arg": "dst"
+            }
+        ],
+        "memory_effects": [
+            {
+                "op": "copy",
+                "dst": "dst",
+                "dst_offset": "strlen(dst)",
+                "src": "src",
+                "length": "dfsw_cmp_len(src, \"\\0\", n)"
+            }
+        ],
+        "confidence": "high",
+        "rationale": "The function appends characters from src to dst, and the return value is the modified dst."
+    },
+    {
+        "function": "malloc",
+        "abi_type": "discard",
+        "return_label": [],
+        "memory_effects": [],
+        "confidence": "high",
+        "rationale": "The returned pointer is not derived from data; new memory already has label 0."
+    },
+    {
+        "function": "strcpy",
+        "abi_type": "custom",
+        "return_label": [
+            {
+                "from": "arg_label",
+                "arg": "dst"
+            }
+        ],
+        "memory_effects": [
+            {
+                "op": "copy",
+                "dst": "dst",
+                "src": "src",
+                "length": "strlen(src) + 1"
+            }
+        ],
+        "confidence": "high",
+        "rationale": "Copies bytes from src to dst, including the null terminator, and returns dst."
+    },
+    {
+        "function": "isdigit",
+        "abi_type": "functional",
+        "return_label": [],
+        "memory_effects": [],
+        "confidence": "high",
+        "rationale": "Pure function of its scalar argument."
+    }
+]

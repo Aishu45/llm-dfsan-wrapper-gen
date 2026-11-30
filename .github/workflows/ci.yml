@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install clang with the DFSan runtime
+        run: sudo apt-get update && sudo apt-get install -y clang-18 libclang-rt-18-dev
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+      - name: Unit and DFSan end-to-end tests
+        env:
+          CC: clang-18
+        run: pytest -v
+      - name: End-to-end report for all committed specs
+        env:
+          CC: clang-18
+        run: |
+          python src/e2e.py results/output.json results/runs/gpt-4o-mini/output_v1.json \
+            results/runs/gpt-4o-mini/output_v2_schema_only.json results/runs/gpt-4o-mini/output_v2.json \
+            ground_truth/reference_specs_v2.json >> "$GITHUB_STEP_SUMMARY"

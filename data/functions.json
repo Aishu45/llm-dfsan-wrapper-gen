@@ -1,0 +1,67 @@
+[
+  {
+    "name": "memcpy",
+    "signature": "void *memcpy(void *dst, const void *src, size_t n)",
+    "description": "Copies n bytes from src to dst"
+  },
+  {
+    "name": "bcmp",
+    "signature": "int bcmp(const void *s1, const void *s2, size_t n)",
+    "description": "Compares n bytes of two buffers"
+  },
+  {
+    "name": "recvmmsg",
+    "signature": "int recvmmsg(int sockfd, struct mmsghdr *msgvec, unsigned int vlen, int flags, struct timespec *timeout)",
+    "description": "Receives multiple messages from a socket"
+  },
+  {
+    "name": "strncpy",
+    "signature": "char *strncpy(char *dst, const char *src, size_t n)",
+    "description": "Copies up to n characters from src to dst"
+  },
+  {
+    "name": "atoi",
+    "signature": "int atoi(const char *str)",
+    "description": "Converts string to integer"
+  },
+  {
+    "name": "strlen",
+    "signature": "size_t strlen(const char *s)",
+    "description": "Returns length of string"
+  },
+  {
+    "name": "strcat",
+    "signature": "char *strcat(char *dst, const char *src)",
+    "description": "Appends src string to dst"
+  },
+  {
+    "name": "memcmp",
+    "signature": "int memcmp(const void *s1, const void *s2, size_t n)",
+    "description": "Compares n bytes of two buffers"
+  },
+  {
+    "name": "strnlen",
+    "signature": "size_t strnlen(const char *s, size_t maxlen)",
+    "description": "Returns length of string up to maxlen"
+  },
+  {
+    "name": "strncat",
+    "signature": "char *strncat(char *dst, const char *src, size_t n)",
+    "description": "Appends up to n characters from src to dst"
+  },
+  {
+    "name": "malloc",
+    "signature": "void *malloc(size_t size)",
+    "description": "Allocates memory of given size"
+  },
+  {
+    "name": "strcpy",
+    "signature": "char *strcpy(char *dst, const char *src)",
+    "description": "Copies string from src to dst"
+  },
+  {
+    "name": "isdigit",
+    "signature": "int isdigit(int c)",
+    "description": "Checks if character is a digit"
+  }
+]

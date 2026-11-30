@@ -1,0 +1,96 @@
+{
+  "_source": {
+    "repo": "https://github.com/llvm/llvm-project",
+    "commit": "402fa79c4c6c",
+    "files": [
+      "compiler-rt/lib/dfsan/done_abilist.txt",
+      "compiler-rt/lib/dfsan/dfsan_custom.cpp"
+    ],
+    "notes": [
+      "abi_type comes from done_abilist.txt (fun:NAME=custom|functional|discard).",
+      "return_depends_on lists the arguments whose label (or pointed-to bytes) reaches *ret_label in the __dfsw_ wrapper with strict_data_dependencies=0. With the default strict_data_dependencies=1, strlen/strnlen/memcmp/bcmp return label 0.",
+      "memory describes shadow (label) writes the wrapper performs. source=null with write=true means labels are cleared to 0.",
+      "A function absent from done_abilist.txt has abi_type null and is not scored."
+    ]
+  },
+  "functions": {
+    "memcpy": {
+      "abi_type": "custom",
+      "return_depends_on": ["dst"],
+      "memory": {"write": true, "target": "dst", "source": "src", "size": "n"},
+      "wrapper": "*ret_label = dest_label; dfsan_memcpy(dest, src, n)  // byte-wise shadow copy"
+    },
+    "bcmp": {
+      "abi_type": "custom",
+      "return_depends_on": ["s1", "s2"],
+      "memory": {"write": false},
+      "wrapper": "*ret_label = strict ? 0 : union(read_label(s1, pos), read_label(s2, pos))  // pos = bytes compared before first difference; n_label ignored"
+    },
+    "recvmmsg": {
+      "abi_type": "custom",
+      "return_depends_on": [],
+      "memory": {"write": true, "target": "msgvec", "source": null, "size": "return"},
+      "wrapper": "for each received msg: set_label(0, &msg_len); clear_msghdr_labels(...); *ret_label = 0"
+    },
+    "strncpy": {
+      "abi_type": "custom",
+      "return_depends_on": ["dst"],
+      "memory": {"write": true, "target": "dst", "source": "src", "size": "n"},
+      "wrapper": "copy shadow min(strlen(src)+1, n) bytes; zero padding gets label 0; *ret_label = s1_label"
+    },
+    "atoi": {
+      "abi_type": null,
+      "return_depends_on": null,
+      "memory": null,
+      "wrapper": "Not listed in done_abilist.txt (only strtol/strtoll etc. have custom wrappers)."
+    },
+    "strlen": {
+      "abi_type": "custom",
+      "return_depends_on": ["s"],
+      "memory": {"write": false},
+      "wrapper": "*ret_label = strict ? 0 : read_label(s, ret + 1)"
+    },
+    "strcat": {
+      "abi_type": "custom",
+      "return_depends_on": ["dst"],
+      "memory": {"write": true, "target": "dst", "source": "src", "size": null},
+      "wrapper": "shadow_transfer(dest + strlen(dest), src, strlen(src)); *ret_label = dest_label"
+    },
+    "memcmp": {
+      "abi_type": "custom",
+      "return_depends_on": ["s1", "s2"],
+      "memory": {"write": false},
+      "wrapper": "same as bcmp"
+    },
+    "strnlen": {
+      "abi_type": "custom",
+      "return_depends_on": ["s", "maxlen"],
+      "memory": {"write": false},
+      "wrapper": "*ret_label = strict ? 0 : union(maxlen_label, read_label(s, covered_len))"
+    },
+    "strncat": {
+      "abi_type": "custom",
+      "return_depends_on": ["dst"],
+      "memory": {"write": true, "target": "dst", "source": "src", "size": "n"},
+      "wrapper": "shadow_transfer(dest + dest_len, src, min(strlen(src), num)); *ret_label = dest_label"
+    },
+    "malloc": {
+      "abi_type": "discard",
+      "return_depends_on": [],
+      "memory": {"write": false},
+      "wrapper": "discard: return label 0, no shadow writes"
+    },
+    "strcpy": {
+      "abi_type": "custom",
+      "return_depends_on": ["dst"],
+      "memory": {"write": true, "target": "dst", "source": "src", "size": null},
+      "wrapper": "shadow_transfer(dest, src, strlen(src) + 1); *ret_label = dst_label"
+    },
+    "isdigit": {
+      "abi_type": "functional",
+      "return_depends_on": ["c"],
+      "memory": {"write": false},
+      "wrapper": "functional: return label = union of argument labels = c_label"
+    }
+  }
+}
