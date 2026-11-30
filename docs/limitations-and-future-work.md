@@ -1,7 +1,7 @@
 # Limitations and Future Work
 
 This document records open issues in the current version of the paper
-(`Research_Paper.docx`), the evidence from the repository that addresses them,
+(`Research_Paper.pdf`), the evidence from the repository that addresses them,
 and the revisions planned for the next draft.
 
 ## 1. Planned revisions to the paper
