@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM-Generated DFSan Wrappers</title>
+<meta name="description" content="Automating DataFlowSanitizer wrapper generation for external libraries using large language models. Aishwarya Gandhi, Pennsylvania State University.">
+<meta property="og:title" content="Automating DFSan Wrapper Generation for External Libraries Using LLMs">
+<meta property="og:description" content="LLMs infer taint-propagation specifications from function signatures; the specs compile into DFSan wrappers that are tested under a real DFSan runtime.">
+<meta property="og:image" content="assets/system_flow.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232f5d8a'/><path d='M8 22 L14 10 L18 18 L24 8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<style>
+  :root {
+    --bg: #fbfaf8;
+    --surface: #ffffff;
+    --surface-2: #f2f0ec;
+    --text: #1d1f23;
+    --muted: #5c6068;
+    --border: #e2dfd9;
+    --accent: #2f5d8a;
+    --accent-soft: #e6eef6;
+    --good: #2e7d4f;
+    --good-soft: #e3f2e9;
+    --warn: #a86b00;
+    --warn-soft: #fbf0db;
+    --bad: #b3372f;
+    --bad-soft: #f9e4e2;
+    --code-bg: #f4f2ee;
+    --shadow: 0 1px 2px rgba(20, 20, 30, .05), 0 4px 16px rgba(20, 20, 30, .05);
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121417; --surface: #1a1d21; --surface-2: #22262b; --text: #e7e8ea; --muted: #a2a7af;
+      --border: #2e3339; --accent: #7fb0e0; --accent-soft: #1d2a37; --good: #6fcf97; --good-soft: #17291f;
+      --warn: #e7b65a; --warn-soft: #2d2414; --bad: #f08a80; --bad-soft: #321b19; --code-bg: #1e2125;
+      --shadow: none;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121417; --surface: #1a1d21; --surface-2: #22262b; --text: #e7e8ea; --muted: #a2a7af;
+    --border: #2e3339; --accent: #7fb0e0; --accent-soft: #1d2a37; --good: #6fcf97; --good-soft: #17291f;
+    --warn: #e7b65a; --warn-soft: #2d2414; --bad: #f08a80; --bad-soft: #321b19; --code-bg: #1e2125;
+    --shadow: none;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px; }
+
+  /* nav */
+  nav.top {
+    position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(8px); border-bottom: 1px solid var(--border);
+  }
+  nav.top .wrap { display: flex; align-items: center; gap: 20px; height: 52px; overflow-x: auto; }
+  nav.top a { color: var(--muted); text-decoration: none; font-size: 14px; white-space: nowrap; }
+  nav.top a:hover { color: var(--text); }
+  nav.top .brand { color: var(--text); font-weight: 650; margin-right: auto; }
+  #theme { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 8px;
+           width: 34px; height: 30px; cursor: pointer; flex: none; font-size: 15px; }
+
+  /* hero */
+  header.hero { padding: 72px 0 40px; text-align: center; }
+  .eyebrow { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(30px, 5vw, 46px); line-height: 1.15;
+       margin: 14px auto 22px; max-width: 800px; letter-spacing: -.01em; }
+  .author { font-size: 18px; font-weight: 600; }
+  .affil { color: var(--muted); font-size: 15px; margin-top: 2px; }
+  .buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px;
+         font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid var(--border);
+         background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  .btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .btn:hover { transform: translateY(-1px); }
+  .btn svg { width: 17px; height: 17px; }
+
+  /* tl;dr */
+  .tldr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 28px 0 8px; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; box-shadow: var(--shadow); }
+  .stat .num { font-family: var(--serif); font-size: 34px; font-weight: 600; line-height: 1.1; }
+  .stat .lbl { color: var(--muted); font-size: 14px; line-height: 1.45; margin-top: 6px; }
+
+  /* sections */
+  section { padding: 44px 0; border-top: 1px solid var(--border); }
+  section:first-of-type { border-top: none; }
+  h2 { font-family: var(--serif); font-weight: 600; font-size: 28px; margin: 0 0 16px; letter-spacing: -.005em; }
+  h3 { font-size: 17px; margin: 26px 0 8px; }
+  p { margin: 0 0 14px; }
+  .lead { font-size: 18px; }
+  .muted { color: var(--muted); }
+  .abstract { font-family: var(--serif); font-size: 18.5px; line-height: 1.7; }
+
+  figure { margin: 22px 0 0; }
+  figure img { display: block; width: 100%; max-width: 560px; margin: 0 auto; border-radius: 12px;
+               background: #fff; border: 1px solid var(--border); padding: 12px; }
+  figcaption { text-align: center; color: var(--muted); font-size: 14px; margin-top: 10px; }
+
+  /* steps */
+  .steps { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 10px; counter-reset: s; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start;
+              background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .steps li::before { content: counter(s); width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft);
+                      color: var(--accent); font-weight: 700; font-size: 14px; display: grid; place-items: center; }
+  .steps b { display: block; }
+  .steps span { color: var(--muted); font-size: 15px; }
+
+  /* code */
+  .codepair { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 18px; }
+  .codebox { background: var(--code-bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; min-width: 0; }
+  .codebox .hd { font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 8px 14px; border-bottom: 1px solid var(--border);
+                 text-transform: uppercase; letter-spacing: .05em; }
+  pre { margin: 0; padding: 14px; overflow-x: auto; font: 13.5px/1.55 var(--mono); }
+  code { font-family: var(--mono); font-size: .9em; }
+  p code, li code, td code { background: var(--code-bg); padding: 1px 5px; border-radius: 5px; }
+  .k { color: #8a4fb3; } .s { color: #2e7d4f; } .c { color: var(--muted); font-style: italic; } .f { color: var(--accent); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .k { color: #c79bec; } :root:not([data-theme="light"]) .s { color: #8fd6a6; } }
+  :root[data-theme="dark"] .k { color: #c79bec; } :root[data-theme="dark"] .s { color: #8fd6a6; }
+
+  /* tables */
+  .tablewrap { overflow-x: auto; margin-top: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  th { font-size: 13px; color: var(--muted); font-weight: 600; background: var(--surface-2); white-space: nowrap; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.ref td { color: var(--muted); }
+  .bar { display: flex; align-items: center; gap: 10px; min-width: 150px; }
+  .bar .track { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 4px; background: var(--accent); }
+  .bar.sound .fill { background: var(--good); }
+  .bar span { font-variant-numeric: tabular-nums; font-size: 14px; width: 42px; text-align: right; }
+
+  .matrix td, .matrix th { text-align: center; padding: 8px 10px; }
+  .matrix td:first-child, .matrix th:first-child { text-align: left; font-family: var(--mono); font-size: 13.5px; }
+  .cell { display: inline-block; min-width: 72px; font-size: 12.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px; }
+  .cell.e { background: var(--good-soft); color: var(--good); }
+  .cell.o { background: var(--warn-soft); color: var(--warn); }
+  .cell.m { background: var(--bad-soft); color: var(--bad); }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin-top: 12px; }
+
+  /* findings */
+  .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 18px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; box-shadow: var(--shadow); }
+  .card h3 { margin: 0 0 6px; font-size: 16.5px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; margin-bottom: 10px;
+         background: var(--accent-soft); color: var(--accent); }
+
+  ul.plain { padding-left: 20px; margin: 8px 0 0; }
+  ul.plain li { margin-bottom: 6px; }
+
+  /* citation */
+  .cite { position: relative; }
+  #copy { position: absolute; top: 8px; right: 8px; font: 600 13px var(--sans); padding: 5px 10px; border-radius: 8px;
+          border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+
+  footer { border-top: 1px solid var(--border); padding: 28px 0 48px; color: var(--muted); font-size: 14px; }
+
+  @media (max-width: 720px) {
+    body { font-size: 16px; }
+    header.hero { padding: 48px 0 28px; }
+    .tldr, .cards { grid-template-columns: 1fr; }
+    nav.top .hide-sm { display: none; }
+  }
+  @media (min-width: 860px) { .codepair { grid-template-columns: 0.9fr 1.1fr; } }
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#">DFSan × LLM</a>
+    <a href="#abstract">Abstract</a>
+    <a href="#method">Method</a>
+    <a href="#results">Results</a>
+    <a href="#findings" class="hide-sm">Findings</a>
+    <a href="#cite" class="hide-sm">Cite</a>
+    <button id="theme" aria-label="Toggle dark mode">◐</button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <header class="hero">
+    <div class="eyebrow">Dynamic taint analysis · Program analysis · LLMs</div>
+    <h1>Automating DFSan Wrapper Generation for External Libraries Using LLMs</h1>
+    <div class="author">Aishwarya Gandhi</div>
+    <div class="affil">College of Information Sciences and Technology, Pennsylvania State University</div>
+    <div class="buttons">
+      <a class="btn primary" href="paper.pdf">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+        Paper (PDF)
+      </a>
+      <a class="btn" href="https://github.com/Aishu45/llm-dfsan-wrapper-gen">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        Code
+      </a>
+      <a class="btn" href="#cite">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5H3v7h4c0 4-2 6-4 6zM14 21c3 0 7-1 7-8V5h-7v7h4c0 4-2 6-4 6z"/></svg>
+        Cite
+      </a>
+    </div>
+
+    <div class="tldr">
+      <div class="stat"><div class="num">6 / 13</div><div class="lbl">functions with exactly correct LLM-generated wrappers (best configuration), checked under a real DFSan runtime</div></div>
+      <div class="stat"><div class="num">13 / 13</div><div class="lbl">functions reproduced exactly by the generator when the specification is correct</div></div>
+      <div class="stat"><div class="num">1</div><div class="lbl">gap in stock LLVM found: <code>atoi</code> has no wrapper, so its taint is silently dropped</div></div>
+    </div>
+  </header>
+
+  <section id="abstract">
+    <h2>Abstract</h2>
+    <p class="abstract">Dynamic taint analysis is a program analysis technique in which data is marked, and its propagation is tracked while the program is executing. It is applied to solve problems in many fields, especially in software security. This paper presents an automated method that uses Large Language Models to understand how data flows through functions and generate wrapper code for DFSan. Given a function signature, the LLM analyzes how the data behaves and classifies the function into types such as copy, union, or sanitize. It then produces the result in a structured JSON format called WrapperSpec, which is automatically converted into working wrapper code. Overall, this work highlights the potential of AI-driven techniques to enhance cybersecurity tools and presents a scalable pathway toward automated and semantically accurate taint analysis systems.</p>
+  </section>
+
+  <section id="problem">
+    <h2>The problem</h2>
+    <p class="lead">LLVM's <a href="https://clang.llvm.org/docs/DataFlowSanitizer.html">DataFlowSanitizer</a> tracks taint labels through instrumented code, but it cannot see inside external libraries.</p>
+    <p>Every uninstrumented function needs an entry in DFSan's ABI list, and usually a hand-written <code>__dfsw_</code> wrapper, that states how labels move from arguments to the return value and to memory. Writing these wrappers takes a precise understanding of each function, and mistakes are silent. A wrapper that drops taint hides real data flows (<em>under-tainting</em>), and one that adds taint raises false alarms (<em>over-tainting</em>). This does not scale to the hundreds of functions in a real library.</p>
+    <p>This work asks whether an LLM, given only a function's <b>name, C signature and one-line description</b>, can produce a taint specification precise enough to compile into a correct wrapper.</p>
+  </section>
+
+  <section id="method">
+    <h2>Method</h2>
+    <ol class="steps">
+      <li><div><b>Input</b><span>Function metadata only (name, signature, description). No library source code.</span></div></li>
+      <li><div><b>Prompt builder</b><span>Explains DFSan's calling convention, the difference between a pointer's label and the labels of its bytes, and the exact output schema, with few-shot examples held out from the evaluation set.</span></div></li>
+      <li><div><b>LLM semantic reasoning</b><span>The model writes a WrapperSpec: ABI type, which inputs reach the return label, and how memory labels change.</span></div></li>
+      <li><div><b>Parser and validator</b><span>Cleans the output and checks it against the schema and the function signature. Errors are sent back to the model once for correction.</span></div></li>
+      <li><div><b>Wrapper generation</b><span>A template-based generator compiles the spec into an ABI-list entry and a C <code>__dfsw_</code> wrapper.</span></div></li>
+      <li><div><b>DFSan execution</b><span>The wrappers are linked into a program built with <code>clang -fsanitize=dataflow</code> and every resulting label is checked.</span></div></li>
+    </ol>
+
+    <figure>
+      <img src="assets/system_flow.png" alt="System flow: functions.json, prompt builder, LLM, parser and validator, structured output, wrapper generation, DFSan runtime execution" loading="lazy">
+      <figcaption>Figure 1. System flow.</figcaption>
+    </figure>
+
+    <h3>From specification to wrapper</h3>
+    <p class="muted">The specification for <code>strcat</code>, and the wrapper generated from it. Lengths and offsets are C expressions evaluated before the call.</p>
+    <div class="codepair">
+      <div class="codebox">
+        <div class="hd">WrapperSpec (JSON)</div>
+<pre>{
+  <span class="k">"function"</span>: <span class="s">"strcat"</span>,
+  <span class="k">"abi_type"</span>: <span class="s">"custom"</span>,
+  <span class="k">"return_label"</span>: [
+    {<span class="k">"from"</span>: <span class="s">"arg_label"</span>, <span class="k">"arg"</span>: <span class="s">"dst"</span>}
+  ],
+  <span class="k">"memory_effects"</span>: [{
+    <span class="k">"op"</span>: <span class="s">"copy"</span>,
+    <span class="k">"dst"</span>: <span class="s">"dst"</span>,
+    <span class="k">"dst_offset"</span>: <span class="s">"strlen(dst)"</span>,
+    <span class="k">"src"</span>: <span class="s">"src"</span>,
+    <span class="k">"length"</span>: <span class="s">"strlen(src)"</span>
+  }]
+}</pre>
+      </div>
+      <div class="codebox">
+        <div class="hd">Generated DFSan wrapper (C)</div>
+<pre><span class="k">char</span> *<span class="f">__dfsw_strcat</span>(<span class="k">char</span> *dst, <span class="k">const char</span> *src,
+    dfsan_label dst_label, dfsan_label src_label,
+    dfsan_label *ret_label) {
+  size_t off = strlen(dst);
+  size_t len = strlen(src);
+  <span class="k">char</span> *ret = strcat(dst, src);
+  <span class="c">/* append src's byte labels after dst */</span>
+  <span class="k">for</span> (size_t k = 0; k &lt; len; ++k)
+    <span class="f">dfsan_set_label</span>(<span class="f">dfsan_read_label</span>(src + k, 1),
+                    dst + off + k, 1);
+  *ret_label = dst_label;  <span class="c">/* returns dst */</span>
+  <span class="k">return</span> ret;
+}</pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="results">
+    <h2>Results</h2>
+    <p>Each generated wrapper is tested by giving every input its own label (pointer values, buffer bytes, sizes), calling the function under DFSan and reading back the labels of the return value and of written memory. Expected labels are taken from LLVM's own implementation. <b>Exact</b> means every label is right. <b>Sound</b> means no taint is missing (over-tainting is allowed).</p>
+
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Specifications</th><th>Model</th><th>Exact</th><th>Sound</th></tr></thead>
+        <tbody id="summary"></tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:14px;margin-top:10px">13 libc functions, temperature 0, one run per configuration. The sample shows where errors occur; it is not large enough for significance tests.</p>
+
+    <h3>Per function</h3>
+    <div class="tablewrap">
+      <table class="matrix">
+        <thead><tr><th>Function</th><th>LLVM</th><th>v1 · gpt-3.5</th><th>v1 · 4o-mini</th><th>v2 · 4o-mini</th><th>Reference</th></tr></thead>
+        <tbody id="matrix"></tbody>
+      </table>
+    </div>
+    <div class="legend">
+      <span><span class="cell e">exact</span> all labels correct</span>
+      <span><span class="cell o">over</span> extra taint only</span>
+      <span><span class="cell m">misses</span> taint lost</span>
+    </div>
+  </section>
+
+  <section id="findings">
+    <h2>Key findings</h2>
+    <div class="cards">
+      <div class="card"><span class="tag">Gap in LLVM</span><h3>Stock DFSan loses taint through <code>atoi</code></h3><p>LLVM marks <code>atoi</code> uninstrumented with no wrapper, so its result always has label 0. LLM-generated specifications model it correctly, which shows how automated specification can close gaps in manually maintained ABI lists.</p></div>
+      <div class="card"><span class="tag">Return labels</span><h3>Pointer-returning functions were over-tainted</h3><p>With the first prompt, <code>memcpy</code>, <code>strcpy</code> and <code>strcat</code> returned <code>union(dst, src)</code>, whereas DFSan returns only <code>dst</code>'s label. Explaining the wrapper calling convention fixed this in every case.</p></div>
+      <div class="card"><span class="tag">Validation</span><h3>Feedback beats prompting alone</h3><p>Without signature-based checks, the second prompt scored lower than the first (3/13 vs 4/13 exact). Rejecting <code>functional</code> for pointer arguments and feeding the error back raised it to 6/13.</p></div>
+      <div class="card"><span class="tag">Calibration</span><h3>Self-reported confidence is not informative</h3><p>Every specification was marked "high" confidence, including the incorrect ones, so confidence cannot be used to flag functions for manual review.</p></div>
+    </div>
+  </section>
+
+  <section id="limitations">
+    <h2>Limitations and future work</h2>
+    <ul class="plain">
+      <li>The evaluation covers 13 functions with one run per configuration. Extending it to the full libc ABI list with repeated runs is the next step.</li>
+      <li>Most remaining errors are in C length and offset expressions: invented helper functions, misuse of a helper, and offsets computed after the call.</li>
+      <li>Like DFSan, the approach models explicit data flow only. Implicit (control-flow) flows are out of scope.</li>
+      <li>Future work: stronger models under the same prompts, automatic compile-and-test of each wrapper before it is accepted, and application to a third-party library with no existing wrappers.</li>
+    </ul>
+  </section>
+
+  <section id="cite">
+    <h2>Citation</h2>
+    <div class="codebox cite">
+      <button id="copy">Copy</button>
+<pre id="bibtex">@misc{gandhi2026dfsanllm,
+  title  = {Automating {DFSan} Wrapper Generation for External Libraries Using {LLMs}},
+  author = {Gandhi, Aishwarya},
+  year   = {2026},
+  institution = {Pennsylvania State University},
+  url    = {https://github.com/Aishu45/llm-dfsan-wrapper-gen}
+}</pre>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">© 2026 Aishwarya Gandhi · Pennsylvania State University</div>
+</footer>
+
+<script>
+  // Results data (from results/e2e.md)
+  const SUMMARY = [
+    ["LLVM built-in wrappers", "–", 12, 12, true],
+    ["Prompt v1 (paper run)", "gpt-3.5-turbo", 5, 10],
+    ["Prompt v1", "gpt-4o-mini", 4, 8],
+    ["Prompt v2, schema checks only", "gpt-4o-mini", 3, 4],
+    ["Prompt v2 + signature checks", "gpt-4o-mini", 6, 7],
+    ["Hand-written reference specs", "–", 13, 13, true],
+  ];
+  // e = exact, o = over-taint, m = misses taint
+  const ROWS = [
+    ["memcpy",   "e","o","m","e","e"],
+    ["bcmp",     "e","o","o","m","e"],
+    ["recvmmsg", "e","o","o","o","e"],
+    ["strncpy",  "e","m","o","m","e"],
+    ["atoi",     "m","e","e","e","e"],
+    ["strlen",   "e","e","e","e","e"],
+    ["strcat",   "e","m","m","m","e"],
+    ["memcmp",   "e","o","o","m","e"],
+    ["strnlen",  "e","e","m","m","e"],
+    ["strncat",  "e","m","m","m","e"],
+    ["malloc",   "e","e","e","e","e"],
+    ["strcpy",   "e","o","m","e","e"],
+    ["isdigit",  "e","e","e","e","e"],
+  ];
+  const LABEL = { e: "exact", o: "over", m: "misses" };
+
+  const bar = (n, cls) =>
+    `<div class="bar ${cls}"><div class="track"><div class="fill" style="width:${(n / 13 * 100).toFixed(1)}%"></div></div><span>${n}/13</span></div>`;
+
+  document.getElementById("summary").innerHTML = SUMMARY.map(([name, model, exact, sound, ref]) =>
+    `<tr class="${ref ? "ref" : ""}"><td>${name}</td><td>${model}</td><td>${bar(exact, "")}</td><td>${bar(sound, "sound")}</td></tr>`
+  ).join("");
+
+  document.getElementById("matrix").innerHTML = ROWS.map(([fn, ...cells]) =>
+    `<tr><td>${fn}</td>${cells.map(c => `<td><span class="cell ${c}">${LABEL[c]}</span></td>`).join("")}</tr>`
+  ).join("");
+
+  // copy citation
+  const copyBtn = document.getElementById("copy");
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById("bibtex").innerText);
+      copyBtn.textContent = "Copied";
+    } catch { copyBtn.textContent = "Select & copy"; }
+    setTimeout(() => (copyBtn.textContent = "Copy"), 1600);
+  });
+
+  // theme toggle (remembered per browser)
+  const root = document.documentElement;
+  try { const t = localStorage.getItem("theme"); if (t) root.dataset.theme = t; } catch {}
+  document.getElementById("theme").addEventListener("click", () => {
+    const dark = root.dataset.theme
+      ? root.dataset.theme === "dark"
+      : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("theme", root.dataset.theme); } catch {}
+  });
+</script>
+</body>
+</html>

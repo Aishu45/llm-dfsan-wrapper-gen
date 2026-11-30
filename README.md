@@ -157,6 +157,7 @@ results/output.json                  paper run (gpt-3.5-turbo, prompt v1)
 results/runs/gpt-4o-mini/            v1 and v2 runs on gpt-4o-mini
 results/e2e.md, results/evaluation.md reports
 docs/                                paper, figure, limitations and future work
+site/                                project website (GitHub Pages)
 ```
 
 ## Author
