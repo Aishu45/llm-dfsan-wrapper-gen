@@ -12,7 +12,7 @@ labels move across the call. Here an LLM sees only a function's name, C signatur
 and one-line description, and writes a JSON specification. `codegen.py` compiles
 that into a DFSan wrapper, and `e2e.py` runs it under DFSan to check every label.
 
-📄 Paper: [`docs/Research_Paper.docx`](docs/Research_Paper.docx)
+📄 Paper: [`docs/Research_Paper.docx`](docs/Research_Paper.docx) · [Limitations and future work](docs/limitations-and-future-work.md)
 
 ![System flow](docs/figures/system_flow.png)
 
@@ -156,7 +156,7 @@ ground_truth/reference_specs_v2.json hand-written v2 specs (13/13 exact)
 results/output.json                  paper run (gpt-3.5-turbo, prompt v1)
 results/runs/gpt-4o-mini/            v1 and v2 runs on gpt-4o-mini
 results/e2e.md, results/evaluation.md reports
-docs/                                paper, figure
+docs/                                paper, figure, limitations and future work
 ```
 
 ## Author
