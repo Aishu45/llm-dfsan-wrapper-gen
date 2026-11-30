@@ -12,7 +12,7 @@ labels move across the call. Here an LLM sees only a function's name, C signatur
 and one-line description, and writes a JSON specification. `codegen.py` compiles
 that into a DFSan wrapper, and `e2e.py` runs it under DFSan to check every label.
 
-📄 Paper: [`docs/Research_Paper.docx`](docs/Research_Paper.docx) · [Limitations and future work](docs/limitations-and-future-work.md)
+📄 Paper: [PDF](docs/Research_Paper.pdf) · [Word](docs/Research_Paper.docx) · [Limitations and future work](docs/limitations-and-future-work.md)
 
 ![System flow](docs/figures/system_flow.png)
 
